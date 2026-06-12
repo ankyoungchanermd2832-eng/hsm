@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ER-STT · 응급실 음성기록</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #273449; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --rec: #ef4444;
+    --ok: #22c55e; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Malgun Gothic", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  #status { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 4px; }
+  .dot.on { background: var(--ok); }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0; overflow: hidden; }
+  .col { display: flex; flex-direction: column; overflow: hidden; }
+  .col + .col { border-left: 1px solid var(--border); }
+  .col h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted);
+            margin: 0; padding: 12px 16px 8px; }
+  .controls { padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+              border-bottom: 1px solid var(--border); }
+  button {
+    border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+    padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 7px; transition: .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #06283d; border-color: var(--accent); }
+  button.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
+  button.listening { background: var(--accent); border-color: var(--accent); color: #06283d; }
+  .voicebar { margin: 0 16px 8px; padding: 9px 13px; border-radius: 8px; font-size: 13px;
+              background: var(--panel2); border: 1px solid var(--border); color: var(--muted); }
+  .voicebar.wait { border-color: var(--accent); color: var(--accent); }
+  .voicebar.rec  { border-color: var(--rec); color: var(--rec); }
+  .voicebar.proc { border-color: var(--warn); color: var(--warn); }
+  button.rec .pulse { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .timer { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+  textarea {
+    flex: 1; width: 100%; resize: none; border: none; outline: none; background: transparent;
+    color: var(--text); padding: 14px 16px; font-size: 15px; line-height: 1.6; font-family: inherit;
+  }
+  .fields { flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .field-head label { margin-bottom: 0; }
+  .fieldcopy { border: 1px solid var(--border); background: var(--panel2); color: var(--muted);
+               border-radius: 6px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+  .fieldcopy:hover { border-color: var(--accent); color: var(--accent); }
+  .field textarea {
+    flex: none; width: 100%; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 11px; color: var(--text); font-size: 14px; line-height: 1.55;
+    resize: vertical; font-family: inherit; min-height: 38px;
+  }
+  .field textarea:focus { outline: none; border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); padding: 0 16px 10px; }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 5px; background: var(--panel2); color: var(--muted); }
+  .badge.priv { color: var(--ok); }
+  .spinner { width: 14px; height: 14px; border: 2px solid var(--muted); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+           background: var(--panel2); border: 1px solid var(--border); padding: 10px 18px; border-radius: 8px;
+           font-size: 13px; opacity: 0; transition: .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  input[type=file] { display: none; }
+  select#micSelect {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; max-width: 230px; cursor: pointer;
+  }
+  select#micSelect:hover { border-color: var(--accent); }
+  label.filebtn { border: 1px solid var(--border); background: var(--panel2); padding: 9px 16px;
+                  border-radius: 8px; cursor: pointer; font-size: 14px; }
+  label.filebtn:hover { border-color: var(--accent); }
+  .footer-note { font-size: 11px; color: var(--muted); padding: 8px 16px; border-top: 1px solid var(--border); }
+  .patientbar {
+    display: flex; align-items: center; gap: 10px; padding: 9px 20px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .patientbar label { font-size: 13px; color: var(--muted); }
+  .patientbar input {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 11px; font-size: 14px; width: 200px;
+  }
+  .patientbar input:focus { outline: none; border-color: var(--accent); }
+  .savestat { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .savestat.ok { color: var(--ok); }
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55);
+    align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    width: 540px; max-width: 92vw; max-height: 80vh; display: flex; flex-direction: column;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: 600;
+  }
+  .modal-head button { border: none; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 6px; }
+  .modal-body { overflow-y: auto; padding: 8px; }
+  .rec-item {
+    display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .rec-item:hover { background: var(--panel2); }
+  .rec-item .rec-main { flex: 1; min-width: 0; }
+  .rec-item .rec-name { font-size: 14px; font-weight: 600; }
+  .rec-item .rec-meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rec-item .rec-del { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+  .rec-item .rec-del:hover { border-color: var(--rec); color: var(--rec); }
+  .rec-empty { padding: 30px; text-align: center; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🩺 ER-STT <span style="font-weight:400;color:var(--muted)">응급실 음성기록</span></h1>
+  <span class="badge priv">🔒 음성 오프라인 처리</span>
+  <span id="status"><span class="dot" id="statusDot"></span><span id="statusText">확인 중…</span></span>
+</header>
+
+<div class="patientbar">
+  <label for="patientName">환자명</label>
+  <input id="patientName" type="text" placeholder="예: 홍길동" autocomplete="off">
+  <button id="newBtn">🆕 새 환자</button>
+  <button id="saveBtn">💾 저장</button>
+  <button id="listBtn">📂 목록</button>
+  <span id="saveStatus" class="savestat"></span>
+</div>
+
+<main>
+  <!-- 좌: 입력 + 전사 -->
+  <section class="col">
+    <h2>1. 녹음 / 전사</h2>
+    <div class="controls">
+      <button id="recBtn">🎙️ 녹음 시작</button>
+      <button id="voiceBtn">🎧 음성명령 대기</button>
+      <select id="micSelect" title="마이크 선택"></select>
+      <span class="timer" id="timer">00:00</span>
+      <label class="filebtn">📁 파일 열기
+        <input type="file" id="fileInput" accept="audio/*,video/webm">
+      </label>
+      <span id="working" style="display:none" class="timer"><span class="spinner" style="display:inline-block;vertical-align:middle"></span> 전사 중…</span>
+    </div>
+    <div id="voiceStatus" class="voicebar" style="display:none"></div>
+    <textarea id="transcript" placeholder="녹음하거나 음성 파일을 열면 여기에 전사 결과가 표시됩니다. 직접 수정도 가능합니다."></textarea>
+    <div class="footer-note">전사본은 의사가 검토·수정한 뒤 EMR에 붙여넣으세요. STT는 오인식이 있을 수 있습니다.</div>
+  </section>
+
+  <!-- 우: 요약 -->
+  <section class="col">
+    <h2>2. 의무기록 요약 <span id="sumBadge" class="badge">요약 비활성</span></h2>
+    <div class="controls">
+      <button id="sumBtn" class="primary" disabled>🧾 구조화 요약</button>
+      <span id="sumWorking" style="display:none" class="timer"><span class="spinner" style="display:inline-block;vertical-align:middle"></span> 요약 중…</span>
+      <button id="copySum">📋 요약 복사</button>
+      <button id="copyTx">📋 전사 복사</button>
+    </div>
+    <div class="fields" id="sumFields">
+      <div class="field">
+        <div class="field-head"><label>주증상 (C.C)</label><button class="fieldcopy" data-target="f_cc">📋 복사</button></div>
+        <textarea id="f_cc" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-head"><label>현병력 (P.I)</label><button class="fieldcopy" data-target="f_pi">📋 복사</button></div>
+        <textarea id="f_pi" rows="5"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-head"><label>과거력 <span style="opacity:.6">(한 줄에 하나)</span></label><button class="fieldcopy" data-target="f_pmh">📋 복사</button></div>
+        <textarea id="f_pmh" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-head"><label>치료 계획 (Plan)</label><button class="fieldcopy" data-target="f_plan">📋 복사</button></div>
+        <textarea id="f_plan" rows="3"></textarea>
+      </div>
+    </div>
+    <div class="footer-note">⚠️ 본 도구는 기록 보조용입니다. 모든 임상 판단·진단의 책임은 의료진에게 있습니다.</div>
+  </section>
+</main>
+
+<div class="modal-bg" id="recordsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>저장된 환자 기록</span>
+      <button id="closeModal">✕</button>
+    </div>
+    <div class="modal-body" id="recordsList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let mediaRecorder, chunks = [], stream, timerInt, startTime;
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+function fmt(s) {
+  const m = Math.floor(s / 60), ss = s % 60;
+  return String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0');
+}
+
+// ---- 마이크 목록 ----
+const MIC_KEY = 'erstt_mic';
+async function populateMics() {
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const mics = devs.filter(d => d.kind === 'audioinput');
+    const sel = $('micSelect');
+    const saved = sel.value || localStorage.getItem(MIC_KEY) || '';
+    sel.innerHTML = '';
+    const def = document.createElement('option');
+    def.value = ''; def.textContent = '기본 마이크';
+    sel.appendChild(def);
+    mics.forEach((m, i) => {
+      const o = document.createElement('option');
+      o.value = m.deviceId;
+      o.textContent = m.label || `마이크 ${i + 1} (권한 허용 후 이름 표시)`;
+      sel.appendChild(o);
+    });
+    // 저장값 우선, 없으면 DJI/Wireless 자동 선택
+    if (saved && mics.some(m => m.deviceId === saved)) sel.value = saved;
+    else {
+      const dji = mics.find(m => /DJI|Wireless Mic|Wireless/i.test(m.label));
+      if (dji) sel.value = dji.deviceId;
+    }
+  } catch (e) { /* 무시 */ }
+}
+$('micSelect').onchange = () => localStorage.setItem(MIC_KEY, $('micSelect').value);
+navigator.mediaDevices.addEventListener('devicechange', populateMics);
+populateMics();
+
+// ---- 상태 확인 ----
+let SUMMARY_LOCAL = false, SUMMARY_BACKEND = 'off', SUMMARY_ENABLED = false;
+let pendingSummaryTimer = null, summaryToken = 0;
+async function loadStatus() {
+  try {
+    const r = await fetch('/api/status'); const s = await r.json();
+    $('statusText').textContent = `모델 ${s.model} · ${s.device}/${s.compute_type} · ${s.language}`;
+    $('statusDot').classList.add('on');
+    SUMMARY_LOCAL = !!s.summary_local; SUMMARY_BACKEND = s.summary_backend;
+    SUMMARY_ENABLED = !!s.summary_available;
+    if (s.summary_available) {
+      $('sumBtn').disabled = false;
+      $('sumBadge').textContent = s.summary_local ? `로컬 요약 (${s.summary_model})` : '클라우드 요약';
+      $('sumBadge').style.color = 'var(--ok)';
+    } else if (s.summary_backend === 'ollama') {
+      $('sumBadge').textContent = '요약: Ollama 미실행/모델없음';
+    }
+  } catch(e) { $('statusText').textContent = '서버 연결 실패'; }
+}
+loadStatus();
+
+// ---- 녹음 ----
+$('recBtn').onclick = async () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    return;
+  }
+  clearTimeout(pendingSummaryTimer); pendingSummaryTimer = null;  // 추가 녹음: 대기 중인 자동 요약 미룸
+  const micId = $('micSelect').value;
+  const audioConstraints = { echoCancellation: true, noiseSuppression: true };
+  if (micId) audioConstraints.deviceId = { exact: micId };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+  } catch(e) { toast('마이크 권한이 필요하거나 선택한 마이크를 쓸 수 없습니다.'); return; }
+  await populateMics();  // 권한 허용 후 실제 마이크 이름 표시
+  chunks = [];
+  mediaRecorder = new MediaRecorder(stream);
+  mediaRecorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  mediaRecorder.onstop = async () => {
+    clearInterval(timerInt);
+    stream.getTracks().forEach(t => t.stop());
+    $('recBtn').innerHTML = '🎙️ 녹음 시작'; $('recBtn').classList.remove('rec');
+    $('voiceBtn').disabled = false;
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    await sendAudio(blob, 'recording.webm');
+  };
+  mediaRecorder.start();
+  startTime = Date.now();
+  $('timer').textContent = '00:00';
+  timerInt = setInterval(() => $('timer').textContent = fmt(Math.floor((Date.now()-startTime)/1000)), 500);
+  $('recBtn').innerHTML = '<span class="pulse"></span> 녹음 종료';
+  $('recBtn').classList.add('rec');
+  $('voiceBtn').disabled = true;   // 수동 녹음 중 음성명령 모드 비활성
+};
+
+// ---- 파일 업로드 ----
+$('fileInput').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (f) await sendAudio(f, f.name);
+  e.target.value = '';
+};
+
+// ---- 전사 요청 ----
+async function sendAudio(blob, name) {
+  $('working').style.display = 'inline'; $('recBtn').disabled = true;
+  const fd = new FormData(); fd.append('audio', blob, name);
+  try {
+    const r = await fetch('/api/transcribe', { method: 'POST', body: fd });
+    if (!r.ok) { toast('전사 실패: ' + (await r.text())); return; }
+    const d = await r.json();
+    const cur = $('transcript').value.trim();
+    $('transcript').value = (cur ? cur + '\n' : '') + d.text;
+    toast(`전사 완료 (${d.duration}s) — 더 녹음하려면 "녹음 시작"을 다시 누르세요`);
+    await saveRecord(true);                                   // 전사할 때마다 즉시 저장(데이터 보호)
+    if (SUMMARY_ENABLED && SUMMARY_LOCAL) scheduleSummary();  // 잠시 후 자동 요약(추가 녹음 시 미뤄짐)
+  } catch(e) { toast('전사 오류: ' + e.message); }
+  finally { $('working').style.display = 'none'; $('recBtn').disabled = false; }
+}
+
+// ---- 요약 ----
+// 추가 녹음을 고려해, 마지막 녹음 후 잠시 뒤에 자동 요약 실행 (그 사이 새 녹음이 시작되면 미뤄짐)
+function scheduleSummary() {
+  clearTimeout(pendingSummaryTimer);
+  pendingSummaryTimer = setTimeout(() => { pendingSummaryTimer = null; runSummary(true); }, 2500);
+}
+
+async function runSummary(auto = false) {
+  clearTimeout(pendingSummaryTimer); pendingSummaryTimer = null;
+  const tx = $('transcript').value.trim();
+  if (!tx) { if (!auto) toast('전사본이 비어 있습니다.'); return; }
+  if (!SUMMARY_ENABLED) { if (!auto) toast('요약 기능이 비활성 상태입니다.'); return; }
+  if (!SUMMARY_LOCAL && !auto && !confirm('요약을 위해 전사 텍스트가 외부 서버로 전송됩니다. 진행할까요?')) return;
+  const myToken = ++summaryToken;   // 더 최신 요약이 시작되면 이 결과는 폐기
+  $('sumBtn').disabled = true; $('sumWorking').style.display = 'inline';
+  const fd = new FormData(); fd.append('transcript', tx);
+  try {
+    const r = await fetch('/api/summarize', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (myToken !== summaryToken) return;            // 그 사이 새 요약/환자 전환됨 → 무시
+    if (!r.ok) { toast('요약 실패: ' + (d.detail || '')); return; }
+    $('f_cc').value = d.cc || '';
+    $('f_pi').value = d.pi || '';
+    $('f_pmh').value = (d.pmh || []).join('\n');
+    $('f_plan').value = d.plan || '';
+    // 대화에서 환자명이 추출되고 환자명 칸이 비어 있으면 자동 입력 (수동 입력은 덮어쓰지 않음)
+    let msg = '요약 완료';
+    if (d.name && !$('patientName').value.trim()) {
+      $('patientName').value = d.name;
+      msg = '요약 완료 · 환자명 자동입력: ' + d.name;
+    }
+    toast(msg);
+    await saveRecord(true);   // 요약 결과+환자명까지 자동 저장
+  } catch(e) { if (myToken === summaryToken) toast('요약 오류: ' + e.message); }
+  finally { if (myToken === summaryToken) { $('sumBtn').disabled = false; $('sumWorking').style.display = 'none'; } }
+}
+$('sumBtn').onclick = () => runSummary(false);
+
+// ---- 복사 ----
+$('copyTx').onclick = () => { navigator.clipboard.writeText($('transcript').value); toast('전사본 복사됨'); };
+$('copySum').onclick = () => {
+  const cc = $('f_cc').value.trim(), pi = $('f_pi').value.trim();
+  const pmh = $('f_pmh').value.trim(), plan = $('f_plan').value.trim();
+  const pmhText = pmh ? pmh.split('\n').map(l => '- ' + l.trim()).filter(l => l !== '- ').join('\n') : '';
+  const out = [
+    '[주증상] ' + cc,
+    '[현병력] ' + pi,
+    '[과거력]\n' + pmhText,
+    '[치료 계획] ' + plan,
+  ].join('\n\n');
+  navigator.clipboard.writeText(out);
+  toast('요약 복사됨');
+};
+
+// 칸별 복사 버튼
+const FIELD_LABEL = { f_cc: '주증상', f_pi: '현병력', f_pmh: '과거력', f_plan: '치료 계획' };
+document.querySelectorAll('.fieldcopy').forEach(btn => {
+  btn.onclick = () => {
+    const id = btn.dataset.target;
+    const text = $(id).value.trim();
+    if (!text) { toast((FIELD_LABEL[id] || '') + ' 내용이 비어 있습니다.'); return; }
+    navigator.clipboard.writeText(text);
+    toast((FIELD_LABEL[id] || '') + ' 복사됨');
+  };
+});
+
+// ---- 환자 기록 저장 / 목록 / 불러오기 ----
+let currentRecordId = null;
+
+function hasContent() {
+  return [$('transcript'), $('patientName'), $('f_cc'), $('f_pi'), $('f_pmh'), $('f_plan')]
+    .some(el => el.value.trim());
+}
+
+async function saveRecord(silent = false) {
+  if (!hasContent()) return;
+  const fd = new FormData();
+  if (currentRecordId) fd.append('id', currentRecordId);
+  fd.append('name', $('patientName').value.trim());
+  fd.append('transcript', $('transcript').value);
+  fd.append('cc', $('f_cc').value);
+  fd.append('pi', $('f_pi').value);
+  fd.append('pmh', $('f_pmh').value);
+  fd.append('plan', $('f_plan').value);
+  try {
+    const r = await fetch('/api/records/save', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) { if (!silent) toast('저장 실패'); return; }
+    currentRecordId = d.id;
+    $('saveStatus').textContent = '저장됨 · ' + (d.updated || '').replace('T', ' ').slice(0, 16);
+    $('saveStatus').classList.add('ok');
+  } catch(e) { if (!silent) toast('저장 오류: ' + e.message); }
+}
+
+function newPatient() {
+  if (hasContent() && !confirm('현재 내용을 비우고 새 환자를 시작할까요? (저장된 기록은 그대로 남습니다)')) return;
+  clearTimeout(pendingSummaryTimer); pendingSummaryTimer = null; summaryToken++;  // 진행 중 요약 무효화
+  currentRecordId = null;
+  $('patientName').value = '';
+  $('transcript').value = '';
+  ['f_cc', 'f_pi', 'f_pmh', 'f_plan'].forEach(id => $(id).value = '');
+  $('saveStatus').textContent = ''; $('saveStatus').classList.remove('ok');
+  $('patientName').focus();
+}
+
+async function loadRecords() {
+  const box = $('recordsList'); box.innerHTML = '<div class="rec-empty">불러오는 중…</div>';
+  try {
+    const r = await fetch('/api/records'); const d = await r.json();
+    if (!d.records.length) { box.innerHTML = '<div class="rec-empty">저장된 기록이 없습니다.</div>'; return; }
+    box.innerHTML = '';
+    d.records.forEach(rec => {
+      const item = document.createElement('div'); item.className = 'rec-item';
+      const when = (rec.updated || '').replace('T', ' ').slice(0, 16);
+      item.innerHTML = '<div class="rec-main"><div class="rec-name"></div><div class="rec-meta"></div></div><button class="rec-del">삭제</button>';
+      item.querySelector('.rec-name').textContent = rec.name;
+      item.querySelector('.rec-meta').textContent = when + (rec.preview ? ' · ' + rec.preview : '');
+      item.querySelector('.rec-main').onclick = () => openRecord(rec.id);
+      item.querySelector('.rec-del').onclick = (e) => { e.stopPropagation(); deleteRecord(rec.id); };
+      box.appendChild(item);
+    });
+  } catch(e) { box.innerHTML = '<div class="rec-empty">목록을 불러오지 못했습니다.</div>'; }
+}
+
+async function openRecord(id) {
+  try {
+    const r = await fetch('/api/records/' + encodeURIComponent(id));
+    if (!r.ok) { toast('불러오기 실패'); return; }
+    const d = await r.json();
+    currentRecordId = d.id;
+    $('patientName').value = d.name || '';
+    $('transcript').value = d.transcript || '';
+    const s = d.summary || {};
+    $('f_cc').value = s.cc || ''; $('f_pi').value = s.pi || '';
+    $('f_pmh').value = (s.pmh || []).join('\n'); $('f_plan').value = s.plan || '';
+    $('saveStatus').textContent = '불러옴'; $('saveStatus').classList.add('ok');
+    $('recordsModal').classList.remove('show');
+    toast('기록 불러옴: ' + (d.name || ''));
+  } catch(e) { toast('불러오기 오류: ' + e.message); }
+}
+
+async function deleteRecord(id) {
+  if (!confirm('이 기록을 삭제할까요?')) return;
+  try {
+    await fetch('/api/records/' + encodeURIComponent(id), { method: 'DELETE' });
+    if (currentRecordId === id) currentRecordId = null;
+    loadRecords();
+  } catch(e) { toast('삭제 오류'); }
+}
+
+$('newBtn').onclick = newPatient;
+$('saveBtn').onclick = () => saveRecord(false);
+$('listBtn').onclick = () => { $('recordsModal').classList.add('show'); loadRecords(); };
+$('closeModal').onclick = () => $('recordsModal').classList.remove('show');
+$('recordsModal').onclick = (e) => { if (e.target === $('recordsModal')) $('recordsModal').classList.remove('show'); };
+
+// 필드를 떠날 때 자동 저장
+['patientName', 'transcript', 'f_cc', 'f_pi', 'f_pmh', 'f_plan'].forEach(id =>
+  $(id).addEventListener('blur', () => saveRecord(true)));
+
+function resetPatientSilent() {
+  clearTimeout(pendingSummaryTimer); pendingSummaryTimer = null; summaryToken++;  // 진행 중 요약 무효화
+  currentRecordId = null;
+  $('patientName').value = '';
+  $('transcript').value = '';
+  ['f_cc', 'f_pi', 'f_pmh', 'f_plan'].forEach(id => $(id).value = '');
+  $('saveStatus').textContent = ''; $('saveStatus').classList.remove('ok');
+}
+
+// ================= 음성 명령(핸즈프리) 모드 =================
+// "진료 시작" → 자동 녹음 시작, "진료 종료" → 자동 종료 → 전사 → 요약
+// 명령어 인식도 로컬(/api/listen, base 모델)에서 처리 — 외부 전송 없음.
+const vc = { on: false, state: 'off', ctx: null, src: null, node: null, zero: null,
+             stream: null, rate: 48000, roll: [], rollLen: 0, full: [], busy: false, vstart: 0 };
+// 대기 중에는 다른 대화가 없으므로 "시작"만으로 트리거(인식률↑). 진료/시작 흘려들음도 폭넓게 허용.
+const CMD_START = /(시작|시잭|시각|싱작|스타트|start)/i;
+const CMD_STOP  = /(종료|종로|종요|졸료|finish|stop)/i;   // 진료 중 거의 안 나오는 단어라 단독 매칭
+
+function setVoiceUI(state, msg) {
+  const bar = $('voiceStatus');
+  bar.style.display = vc.on ? 'block' : 'none';
+  bar.className = 'voicebar' + (state === 'waiting' ? ' wait' : state === 'recording' ? ' rec' : state === 'processing' ? ' proc' : '');
+  bar.textContent = msg || '';
+}
+
+function flatten(chunks) {
+  let n = 0; for (const c of chunks) n += c.length;
+  const out = new Float32Array(n); let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+}
+function downsample(buf, inRate, outRate) {
+  if (outRate >= inRate) return buf;
+  const ratio = inRate / outRate, outLen = Math.floor(buf.length / ratio), out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.floor(i * ratio), e = Math.floor((i + 1) * ratio);
+    let sum = 0, c = 0; for (let j = s; j < e && j < buf.length; j++) { sum += buf[j]; c++; }
+    out[i] = c ? sum / c : (buf[s] || 0);
+  }
+  return out;
+}
+function encodeWav(f32, rate) {
+  const ab = new ArrayBuffer(44 + f32.length * 2), v = new DataView(ab);
+  const w = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + f32.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, f32.length * 2, true);
+  let off = 44; for (let i = 0; i < f32.length; i++) { let s = Math.max(-1, Math.min(1, f32[i])); v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true); off += 2; }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+
+async function toggleVoice() {
+  if (vc.on) { stopVoiceMode(); return; }
+  const micId = $('micSelect').value;
+  const ac = { echoCancellation: true, noiseSuppression: true };
+  if (micId) ac.deviceId = { exact: micId };
+  try {
+    vc.stream = await navigator.mediaDevices.getUserMedia({ audio: ac });
+  } catch(e) { toast('마이크 권한이 필요합니다.'); return; }
+  vc.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  vc.rate = vc.ctx.sampleRate;
+  vc.src = vc.ctx.createMediaStreamSource(vc.stream);
+  vc.node = vc.ctx.createScriptProcessor(4096, 1, 1);
+  vc.zero = vc.ctx.createGain(); vc.zero.gain.value = 0;   // 스피커로 새어나가지 않게
+  vc.node.onaudioprocess = (e) => {
+    const data = new Float32Array(e.inputBuffer.getChannelData(0));  // 복사 필수
+    vc.roll.push(data); vc.rollLen += data.length;
+    const maxRoll = vc.rate * 3;                                     // 최근 3초만 유지
+    while (vc.roll.length > 1 && vc.rollLen - vc.roll[0].length > maxRoll) vc.rollLen -= vc.roll.shift().length;
+    if (vc.state === 'recording') vc.full.push(data);
+  };
+  vc.src.connect(vc.node); vc.node.connect(vc.zero); vc.zero.connect(vc.ctx.destination);
+  vc.on = true; vc.state = 'waiting';
+  $('voiceBtn').textContent = '🎧 음성명령 중지'; $('voiceBtn').classList.add('listening');
+  $('recBtn').disabled = true;
+  setVoiceUI('waiting', '🎧 대기 중 — "시작" 이라고 말하세요');
+  if (!vc.timer) vc.timer = setInterval(detectLoop, 1500);
+}
+
+function stopVoiceMode() {
+  vc.on = false; vc.state = 'off';
+  if (vc.timer) { clearInterval(vc.timer); vc.timer = null; }
+  try { vc.node && vc.node.disconnect(); vc.zero && vc.zero.disconnect(); vc.src && vc.src.disconnect(); } catch(e) {}
+  try { vc.ctx && vc.ctx.close(); } catch(e) {}
+  try { vc.stream && vc.stream.getTracks().forEach(t => t.stop()); } catch(e) {}
+  vc.roll = []; vc.rollLen = 0; vc.full = [];
+  $('voiceBtn').textContent = '🎧 음성명령 대기'; $('voiceBtn').classList.remove('listening');
+  $('recBtn').disabled = false;
+  setVoiceUI('off', '');
+}
+
+async function detectLoop() {
+  if (!vc.on || vc.busy || vc.state === 'processing' || !vc.roll.length) return;
+  vc.busy = true;
+  try {
+    const wav = encodeWav(downsample(flatten(vc.roll), vc.rate, 16000), 16000);
+    const fd = new FormData(); fd.append('audio', wav, 'cmd.wav');
+    const r = await fetch('/api/listen', { method: 'POST', body: fd });
+    const t = ((await r.json()).text || '');
+    if (vc.state === 'waiting' && CMD_START.test(t)) onCmdStart();
+    else if (vc.state === 'recording' && CMD_STOP.test(t)) onCmdStop();
+  } catch(e) { /* 무시하고 계속 */ }
+  finally { vc.busy = false; }
+}
+
+function onCmdStart() {
+  resetPatientSilent();
+  vc.full = []; vc.roll = []; vc.rollLen = 0;   // 명령어 자체는 녹음에서 제외
+  vc.state = 'recording'; vc.vstart = Date.now();
+  setVoiceUI('recording', '🔴 진료 중 — 끝나면 "종료" 라고 말하세요');
+  toast('진료 시작 (음성명령 감지)');
+}
+
+async function onCmdStop() {
+  vc.state = 'processing';
+  setVoiceUI('processing', '⏳ 전사·요약 중… 잠시만요');
+  const audio = flatten(vc.full); vc.full = []; vc.roll = []; vc.rollLen = 0;
+  if (audio.length < vc.rate * 0.5) {   // 너무 짧으면 무시
+    toast('녹음이 너무 짧습니다.'); vc.state = 'waiting';
+    setVoiceUI('waiting', '🎧 대기 중 — "시작" 이라고 말하세요'); return;
+  }
+  const wav = encodeWav(downsample(audio, vc.rate, 16000), 16000);
+  try { await sendAudio(wav, 'consult.wav'); }   // 전사 → (자동)요약 → 환자명 자동입력 → 저장
+  catch(e) { toast('처리 오류: ' + e.message); }
+  vc.state = 'waiting';
+  if (vc.on) { $('recBtn').disabled = true; setVoiceUI('waiting', '🎧 대기 중 — 다음 환자: "시작"'); }
+}
+
+$('voiceBtn').onclick = toggleVoice;
+</script>
+</body>
+</html>
