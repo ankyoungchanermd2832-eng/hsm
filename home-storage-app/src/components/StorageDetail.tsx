@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { useHouseStore } from '../store'
+import { STORAGE_TYPE_ICON, STORAGE_TYPE_LABEL, type Room, type StorageUnit } from '../types'
+import { sortByName } from '../utils/sort'
+import './StorageDetail.css'
+
+const QUICK_ICONS = ['📦', '👕', '📚', '🍳', '💊', '🧸', '🔌', '🧴', '📄', '🧦', '🧣', '🎁', '🛠️', '🧵']
+
+interface StorageDetailProps {
+  room: Room
+  unit: StorageUnit
+  onClose: () => void
+  onDelete: () => void
+}
+
+export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailProps) {
+  const { addBasket, renameBasket, deleteBasket, renameStorageUnit } = useHouseStore()
+  const [newBasketName, setNewBasketName] = useState('')
+
+  const sortedBaskets = sortByName(unit.baskets)
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card storage-detail-card" onClick={(e) => e.stopPropagation()}>
+        <div className="storage-detail-header">
+          <div>
+            <span className="unit-type-icon">
+              {unit.type === 'kitchenCabinet' ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
+            </span>
+            <input
+              className="unit-title-input"
+              value={unit.name}
+              onChange={(e) => renameStorageUnit(room.id, unit.id, e.target.value)}
+            />
+            <span className="unit-type-badge">{STORAGE_TYPE_LABEL[unit.type]}</span>
+          </div>
+          <div className="storage-detail-actions">
+            <button
+              className="btn btn-danger"
+              onClick={() => {
+                if (confirm(`'${unit.name}'을(를) 삭제할까요? 안의 바구니와 물건 정보도 함께 삭제됩니다.`)) onDelete()
+              }}
+            >
+              🗑️ 삭제
+            </button>
+            <button className="btn" onClick={onClose}>
+              닫기 ✕
+            </button>
+          </div>
+        </div>
+
+        <div className="basket-add-row">
+          <input
+            placeholder="새 바구니 이름 (예: 상단 왼쪽 바구니)"
+            value={newBasketName}
+            onChange={(e) => setNewBasketName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && newBasketName.trim()) {
+                addBasket(room.id, unit.id, newBasketName.trim())
+                setNewBasketName('')
+              }
+            }}
+          />
+          <button
+            className="btn btn-primary"
+            disabled={!newBasketName.trim()}
+            onClick={() => {
+              addBasket(room.id, unit.id, newBasketName.trim())
+              setNewBasketName('')
+            }}
+          >
+            + 바구니 추가
+          </button>
+        </div>
+
+        {sortedBaskets.length === 0 ? (
+          <p className="hint" style={{ marginTop: 16 }}>
+            아직 바구니가 없어요. 위에서 바구니를 추가해 물건을 정리해보세요.
+          </p>
+        ) : (
+          <div className="basket-list">
+            {sortedBaskets.map((basket) => (
+              <BasketPanel
+                key={basket.id}
+                roomId={room.id}
+                unitId={unit.id}
+                basketId={basket.id}
+                name={basket.name}
+                items={basket.items}
+                onRename={(name) => renameBasket(room.id, unit.id, basket.id, name)}
+                onDelete={() => {
+                  if (confirm(`'${basket.name}' 바구니를 삭제할까요?`)) deleteBasket(room.id, unit.id, basket.id)
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function BasketPanel({
+  roomId,
+  unitId,
+  basketId,
+  name,
+  items,
+  onRename,
+  onDelete,
+}: {
+  roomId: string
+  unitId: string
+  basketId: string
+  name: string
+  items: StorageUnit['baskets'][number]['items']
+  onRename: (name: string) => void
+  onDelete: () => void
+}) {
+  const { addItem, deleteItem } = useHouseStore()
+  const [itemName, setItemName] = useState('')
+  const [itemIcon, setItemIcon] = useState('📦')
+
+  const sortedItems = sortByName(items)
+
+  function submitItem() {
+    if (!itemName.trim()) return
+    addItem(roomId, unitId, basketId, { name: itemName.trim(), icon: itemIcon })
+    setItemName('')
+  }
+
+  return (
+    <div className="basket-panel">
+      <div className="basket-panel-header">
+        <span className="basket-icon">🧺</span>
+        <input className="basket-name-input" value={name} onChange={(e) => onRename(e.target.value)} />
+        <button className="basket-delete-btn" onClick={onDelete} title="바구니 삭제">
+          ✕
+        </button>
+      </div>
+
+      {sortedItems.length === 0 ? (
+        <p className="hint small">비어있는 바구니예요.</p>
+      ) : (
+        <ul className="item-grid">
+          {sortedItems.map((item) => (
+            <li key={item.id} className="item-chip">
+              <span className="item-icon">{item.icon}</span>
+              <span className="item-name">{item.name}</span>
+              <button
+                className="item-remove"
+                onClick={() => deleteItem(roomId, unitId, basketId, item.id)}
+                title="삭제"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="item-add-row">
+        <select value={itemIcon} onChange={(e) => setItemIcon(e.target.value)} className="icon-select">
+          {QUICK_ICONS.map((icon) => (
+            <option key={icon} value={icon}>
+              {icon}
+            </option>
+          ))}
+        </select>
+        <input
+          placeholder="물건 이름 입력 후 Enter"
+          value={itemName}
+          onChange={(e) => setItemName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && submitItem()}
+        />
+        <button className="btn btn-sm" disabled={!itemName.trim()} onClick={submitItem}>
+          추가
+        </button>
+      </div>
+    </div>
+  )
+}
