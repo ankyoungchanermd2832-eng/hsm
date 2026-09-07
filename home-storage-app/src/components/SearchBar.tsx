@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useHouseStore } from '../store'
 import { STORAGE_TYPE_ICON, type SearchResult } from '../types'
 import './SearchBar.css'
@@ -9,10 +9,12 @@ interface SearchBarProps {
 
 export function SearchBar({ onJump }: SearchBarProps) {
   const search = useHouseStore((s) => s.search)
+  // house 를 구독해야 다른 화면에서 물건을 추가/삭제했을 때 이미 열려있는 검색 결과도 갱신된다.
+  useHouseStore((s) => s.house)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
 
-  const results = useMemo<SearchResult[]>(() => search(query), [search, query])
+  const results: SearchResult[] = query.trim() ? search(query) : []
 
   return (
     <div className="search-bar">
