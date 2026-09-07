@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>우리집 수납 관리</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="topbar">
+  <h1>🏠 우리집 수납 관리</h1>
+  <div class="house-controls">
+    <select id="houseSelect"></select>
+    <button id="newHouseBtn" class="btn small">+ 새 집</button>
+  </div>
+  <div class="search-box">
+    <input id="searchInput" type="text" placeholder="물건 이름으로 검색 (예: 여권, 드라이버, 겨울이불)">
+    <div id="searchResults" class="search-results hidden"></div>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button class="tab-btn active" data-tab="floorplan">① 도면 입력</button>
+  <button class="tab-btn" data-tab="view3d">② 3D로 보기</button>
+</nav>
+
+<main>
+  <section id="tab-floorplan" class="tab-panel active">
+    <div id="noFloorplan" class="empty-state hidden">
+      <p>먼저 집 도면 사진을 업로드하세요. 업로드 후 사진 위에 방 경계를 클릭해서 그릴 수 있어요.</p>
+      <input id="floorplanFile" type="file" accept="image/*">
+    </div>
+    <div id="floorplanEditor" class="hidden">
+      <div class="floorplan-toolbar">
+        <button id="drawRoomBtn" class="btn">＋ 새 방 그리기</button>
+        <button id="undoPointBtn" class="btn ghost">한 점 취소</button>
+        <button id="clearDrawBtn" class="btn ghost">그리기 취소</button>
+        <button id="finishRoomBtn" class="btn primary" disabled>방 완성 (점 3개 이상)</button>
+        <span id="drawHint" class="hint"></span>
+        <button id="changeFloorplanBtn" class="btn ghost" style="margin-left:auto">도면 사진 교체</button>
+      </div>
+      <div class="floorplan-stage">
+        <img id="floorplanImg" alt="floorplan">
+        <canvas id="floorplanCanvas"></canvas>
+      </div>
+      <div id="roomList" class="room-list"></div>
+    </div>
+  </section>
+
+  <section id="tab-view3d" class="tab-panel">
+    <div id="no3d" class="empty-state hidden">
+      <p>먼저 ① 도면 입력 탭에서 방을 하나 이상 그려주세요.</p>
+    </div>
+    <div id="view3dWrap" class="hidden">
+      <p class="hint">마우스 드래그: 회전 · 휠: 확대/축소 · 바닥/가구 클릭: 방 편집 열기</p>
+      <canvas id="threeCanvas"></canvas>
+    </div>
+  </section>
+</main>
+
+<div id="roomModal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <input id="roomNameInput" class="room-name-input" type="text">
+      <label class="height-label">천장 높이(m) <input id="roomHeightInput" type="number" step="0.1" min="1.5" max="4"></label>
+      <button id="closeRoomModal" class="btn ghost">닫기 ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="room-place-col">
+        <div class="storage-type-toolbar" id="storageTypeToolbar"></div>
+        <p class="hint">종류를 고른 뒤 아래 방 그림을 클릭하면 그 자리에 가구가 놓여요.</p>
+        <div class="room-topdown-wrap">
+          <canvas id="roomTopdownCanvas" width="440" height="440"></canvas>
+        </div>
+      </div>
+      <div class="storage-detail-col" id="storageDetailCol">
+        <p class="hint">가구를 클릭하면 바구니와 물건을 관리할 수 있어요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/vendor/three.min.js"></script>
+<script src="/static/vendor/OrbitControls.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
