@@ -5,10 +5,16 @@ import { RoomEditor } from './components/RoomEditor'
 import { SearchBar } from './components/SearchBar'
 import './App.css'
 
+interface SearchTarget {
+  roomId: string
+  unitId: string
+  basketId: string
+}
+
 function App() {
   const house = useHouseStore((s) => s.house)
   const [openRoomId, setOpenRoomId] = useState<string | null>(null)
-  const [focusUnitId, setFocusUnitId] = useState<string | null>(null)
+  const [searchTarget, setSearchTarget] = useState<SearchTarget | null>(null)
 
   const openRoom = house.rooms.find((r) => r.id === openRoomId) ?? null
 
@@ -28,12 +34,7 @@ function App() {
             <p>도면을 등록하고 방마다 수납공간을 배치한 뒤, 넣어둔 물건을 검색해서 찾아보세요.</p>
           </div>
         </div>
-        <SearchBar
-          onJump={(roomId, unitId) => {
-            setOpenRoomId(roomId)
-            setFocusUnitId(unitId)
-          }}
-        />
+        <SearchBar onJump={(roomId, unitId, basketId) => setSearchTarget({ roomId, unitId, basketId })} />
       </header>
 
       <div className="app-stats">
@@ -44,21 +45,20 @@ function App() {
 
       <main className="app-main">
         <FloorPlanBoard
-          onOpenRoom={(roomId) => {
-            setOpenRoomId(roomId)
-            setFocusUnitId(null)
-          }}
+          highlightRoomId={searchTarget?.roomId ?? null}
+          onOpenRoom={(roomId) => setOpenRoomId(roomId)}
         />
       </main>
 
       {openRoom && (
         <RoomEditor
-          key={`${openRoom.id}-${focusUnitId ?? ''}`}
+          key={openRoom.id}
           room={openRoom}
-          focusUnitId={focusUnitId}
+          highlightUnitId={searchTarget?.roomId === openRoom.id ? searchTarget.unitId : null}
+          highlightBasketId={searchTarget?.roomId === openRoom.id ? searchTarget.basketId : null}
           onClose={() => {
             setOpenRoomId(null)
-            setFocusUnitId(null)
+            setSearchTarget(null)
           }}
         />
       )}

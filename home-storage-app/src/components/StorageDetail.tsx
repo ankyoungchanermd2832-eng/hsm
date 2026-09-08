@@ -21,11 +21,12 @@ const QUICK_ICONS = ['📦', '👕', '📚', '🍳', '💊', '🧸', '🔌', '�
 interface StorageDetailProps {
   room: Room
   unit: StorageUnit
+  highlightBasketId?: string | null
   onClose: () => void
   onDelete: () => void
 }
 
-export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailProps) {
+export function StorageDetail({ room, unit, highlightBasketId, onClose, onDelete }: StorageDetailProps) {
   const {
     addBasket,
     renameBasket,
@@ -159,7 +160,7 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
         <div className="shelf-grid-wrap">
           <p className="hint small">
             {unit.rows > 1 || unit.cols > 1
-              ? '가구의 층·칸마다 바구니를 놓아보세요. 맨 위가 1층이에요.'
+              ? '가구의 층·칸마다 바구니를 놓아보세요. 맨 아래가 1층이에요.'
               : '바구니를 놓고 물건을 정리해보세요.'}
           </p>
           <div className="shelf-grid" style={{ gridTemplateColumns: `repeat(${unit.cols}, minmax(180px, 1fr))` }}>
@@ -180,7 +181,7 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
                   <div className="shelf-cell" key={`${r}-${c}`}>
                     {(unit.rows > 1 || unit.cols > 1) && (
                       <span className="shelf-cell-label">
-                        {r + 1}층 · {c + 1}칸
+                        {unit.rows - r}층 · {c + 1}칸
                       </span>
                     )}
                     {basket ? (
@@ -191,6 +192,8 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
                         name={basket.name}
                         items={basket.items}
                         emptyCells={emptyCells}
+                        totalRows={unit.rows}
+                        highlighted={basket.id === highlightBasketId}
                         onRename={(name) => renameBasket(room.id, unit.id, basket.id, name)}
                         onMove={(row, col) => moveBasketToCell(room.id, unit.id, basket.id, row, col)}
                         onDelete={() => {
@@ -275,6 +278,8 @@ function BasketPanel({
   name,
   items,
   emptyCells,
+  totalRows,
+  highlighted,
   onRename,
   onMove,
   onDelete,
@@ -285,6 +290,8 @@ function BasketPanel({
   name: string
   items: StorageUnit['baskets'][number]['items']
   emptyCells: { row: number; col: number }[]
+  totalRows: number
+  highlighted: boolean
   onRename: (name: string) => void
   onMove: (row: number, col: number) => void
   onDelete: () => void
@@ -302,7 +309,7 @@ function BasketPanel({
   }
 
   return (
-    <div className="basket-panel">
+    <div className={`basket-panel ${highlighted ? 'pulse-highlight' : ''}`}>
       <div className="basket-panel-header">
         <span className="basket-icon">🧺</span>
         <input className="basket-name-input" value={name} onChange={(e) => onRename(e.target.value)} />
@@ -325,7 +332,7 @@ function BasketPanel({
           </option>
           {emptyCells.map(({ row, col }) => (
             <option key={`${row}-${col}`} value={`${row}-${col}`}>
-              {row + 1}층 · {col + 1}칸으로
+              {totalRows - row}층 · {col + 1}칸으로
             </option>
           ))}
         </select>

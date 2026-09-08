@@ -2,6 +2,8 @@
 // 잡음을 지우고 2색조(듀오톤) 청사진 느낌으로 다듬어서 더 깔끔하고 감각적으로 보이게 한다.
 // 외부 라이브러리 없이 캔버스 픽셀 처리만으로 동작한다.
 
+import { loadImage } from './loadImage'
+
 interface StylizeOptions {
   maxDimension?: number
   lightColor?: [number, number, number]
@@ -59,15 +61,6 @@ export async function stylizeFloorPlanImage(file: File, options: StylizeOptions 
   } finally {
     URL.revokeObjectURL(objectUrl)
   }
-}
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('이미지를 불러오지 못했어요'))
-    img.src = src
-  })
 }
 
 // 사진 노이즈를 지우기 위한 가벼운 3x3 박스 블러 (한 번만 적용)

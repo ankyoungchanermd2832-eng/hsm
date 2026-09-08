@@ -20,15 +20,16 @@ const PALETTE: StorageType[] = ['bookshelf', 'drawer', 'wardrobe', 'shelf']
 interface RoomEditorProps {
   room: Room
   onClose: () => void
-  focusUnitId?: string | null
+  highlightUnitId?: string | null
+  highlightBasketId?: string | null
 }
 
-export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
+export function RoomEditor({ room, onClose, highlightUnitId, highlightBasketId }: RoomEditorProps) {
   const { addStorageUnit, moveStorageUnit, deleteStorageUnit, updateRoom } = useHouseStore()
   const floorRef = useRef<HTMLDivElement>(null)
 
   const [placingType, setPlacingType] = useState<StorageType | null>(null)
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(focusUnitId ?? null)
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null)
   const [showCabinetGallery, setShowCabinetGallery] = useState(false)
   const draggingRef = useRef<{ unitId: string } | null>(null)
 
@@ -86,7 +87,17 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
               value={room.name}
               onChange={(e) => updateRoom(room.id, { name: e.target.value })}
             />
-            <span className="room-kind-badge">{ROOM_KIND_LABEL[room.kind]}</span>
+            <select
+              className="room-kind-select"
+              value={room.kind}
+              onChange={(e) => updateRoom(room.id, { kind: e.target.value as Room['kind'] })}
+            >
+              {Object.entries(ROOM_KIND_LABEL).map(([kind, label]) => (
+                <option key={kind} value={kind}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
           <button className="btn" onClick={onClose}>
             닫기 ✕
@@ -145,6 +156,7 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
                 onPointerDown={(e) => handleUnitPointerDown(e, u.id)}
                 onDoubleClick={(e) => handleUnitDoubleClick(e, u.id)}
                 selected={u.id === selectedUnitId}
+                highlighted={u.id === highlightUnitId}
               />
             ))}
             {placingType && <div className="placing-hint">바닥을 클릭해서 {STORAGE_TYPE_LABEL[placingType]} 배치</div>}
@@ -173,6 +185,7 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
         <StorageDetail
           room={room}
           unit={selectedUnit}
+          highlightBasketId={highlightBasketId}
           onClose={() => setSelectedUnitId(null)}
           onDelete={() => {
             deleteStorageUnit(room.id, selectedUnit.id)
@@ -189,18 +202,20 @@ function UnitTile({
   onPointerDown,
   onDoubleClick,
   selected,
+  highlighted,
 }: {
   unit: StorageUnit
   onPointerDown: (e: React.PointerEvent) => void
   onDoubleClick: (e: React.MouseEvent) => void
   selected: boolean
+  highlighted: boolean
 }) {
   const itemCount = unit.baskets.reduce((n, b) => n + b.items.length, 0)
   const visual = getUnitVisual(unit)
 
   return (
     <div
-      className={`unit-tile ${selected ? 'selected' : ''}`}
+      className={`unit-tile ${selected ? 'selected' : ''} ${highlighted ? 'pulse-highlight' : ''}`}
       style={{ left: `${unit.x}%`, top: `${unit.y}%` }}
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useHouseStore } from '../store'
 import { ROOM_KIND_LABEL, type Room, type RoomKind } from '../types'
 import { stylizeFloorPlanImage } from '../utils/floorPlanStyle'
+import { detectRoomsFromFloorPlan } from '../utils/roomDetect'
 import './FloorPlanBoard.css'
 
 interface DrawRect {
@@ -22,9 +23,10 @@ const ROOM_KIND_COLOR: Record<RoomKind, string> = {
 
 interface FloorPlanBoardProps {
   onOpenRoom: (roomId: string) => void
+  highlightRoomId?: string | null
 }
 
-export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
+export function FloorPlanBoard({ onOpenRoom, highlightRoomId }: FloorPlanBoardProps) {
   const { house, setFloorPlanImage, addRoom, deleteRoom } = useHouseStore()
   const boardRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -35,24 +37,44 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
   const [pendingRect, setPendingRect] = useState<DrawRect | null>(null)
   const [newRoomName, setNewRoomName] = useState('')
   const [newRoomKind, setNewRoomKind] = useState<RoomKind>('living')
-  const [processingImage, setProcessingImage] = useState(false)
+  const [processingStage, setProcessingStage] = useState<'styling' | 'detecting' | null>(null)
+  const processingImage = processingStage !== null
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    setProcessingImage(true)
+    setProcessingStage('styling')
+    let stylized: string
     try {
-      const stylized = await stylizeFloorPlanImage(file)
+      stylized = await stylizeFloorPlanImage(file)
       setFloorPlanImage(stylized)
     } catch (err) {
       console.error('도면 이미지를 다듬는 데 실패해서 원본 사진을 사용해요.', err)
       const reader = new FileReader()
-      reader.onload = () => setFloorPlanImage(reader.result as string)
-      reader.readAsDataURL(file)
-    } finally {
-      setProcessingImage(false)
+      const dataUrl = await new Promise<string>((resolve) => {
+        reader.onload = () => resolve(reader.result as string)
+        reader.readAsDataURL(file)
+      })
+      setFloorPlanImage(dataUrl)
+      setProcessingStage(null)
+      return
     }
+
+    // 방을 하나도 등록하지 않은 첫 업로드일 때만 자동으로 방을 나눠준다.
+    // 이미 방을 그려둔 상태에서 재업로드하면 기존 방 배치를 건드리지 않는다.
+    if (house.rooms.length === 0) {
+      setProcessingStage('detecting')
+      try {
+        const detected = await detectRoomsFromFloorPlan(stylized)
+        detected.forEach((box, i) => {
+          addRoom({ name: `방 ${i + 1}`, kind: 'other', ...box })
+        })
+      } catch (err) {
+        console.error('방 구역을 자동으로 나누지 못했어요. 직접 방을 그려주세요.', err)
+      }
+    }
+    setProcessingStage(null)
   }
 
   function relativePos(clientX: number, clientY: number) {
@@ -101,7 +123,7 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
     <div className="floorplan-panel">
       <div className="floorplan-toolbar">
         <button className="btn" onClick={() => fileInputRef.current?.click()} disabled={processingImage}>
-          {processingImage ? '✨ 도면을 다듬는 중…' : '🖼️ 도면 사진 업로드'}
+          {processingImage ? '✨ 처리 중…' : '🖼️ 도면 사진 업로드'}
         </button>
         <input
           ref={fileInputRef}
@@ -119,17 +141,24 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
         </button>
       </div>
 
-      {processingImage && (
+      {processingStage === 'styling' && (
         <div className="floorplan-empty">
           <p>✨ 도면 사진을 더 깔끔하게 다듬고 있어요…</p>
           <p className="hint">원래 벽 구조와 형태는 그대로 유지하면서 색과 잡음만 정리해요.</p>
         </div>
       )}
 
+      {processingStage === 'detecting' && (
+        <div className="floorplan-empty">
+          <p>🧭 벽 구조를 보고 방 구역을 자동으로 나누고 있어요…</p>
+          <p className="hint">방이 이상하게 나뉘었다면 나중에 이름/영역을 직접 고칠 수 있어요.</p>
+        </div>
+      )}
+
       {!processingImage && !house.floorPlanImage && (
         <div className="floorplan-empty">
           <p>먼저 우리집 도면 사진을 업로드해주세요.</p>
-          <p className="hint">업로드하면 자동으로 깔끔한 청사진 스타일로 다듬어서 보여드려요.</p>
+          <p className="hint">업로드하면 자동으로 깔끔하게 다듬고, 벽 구조를 보고 방도 자동으로 나눠드려요.</p>
         </div>
       )}
 
@@ -144,7 +173,13 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
           <img src={house.floorPlanImage} alt="집 도면" className="floorplan-image" draggable={false} />
 
           {house.rooms.map((room) => (
-            <RoomBox key={room.id} room={room} onOpen={() => !drawMode && onOpenRoom(room.id)} onDelete={() => deleteRoom(room.id)} />
+            <RoomBox
+              key={room.id}
+              room={room}
+              highlighted={room.id === highlightRoomId}
+              onOpen={() => !drawMode && onOpenRoom(room.id)}
+              onDelete={() => deleteRoom(room.id)}
+            />
           ))}
 
           {draftRect && (
@@ -200,10 +235,20 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
   )
 }
 
-function RoomBox({ room, onOpen, onDelete }: { room: Room; onOpen: () => void; onDelete: () => void }) {
+function RoomBox({
+  room,
+  highlighted,
+  onOpen,
+  onDelete,
+}: {
+  room: Room
+  highlighted: boolean
+  onOpen: () => void
+  onDelete: () => void
+}) {
   return (
     <div
-      className="room-box"
+      className={`room-box ${highlighted ? 'pulse-highlight' : ''}`}
       style={{
         left: `${room.x}%`,
         top: `${room.y}%`,

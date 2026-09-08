@@ -4,7 +4,7 @@ import { STORAGE_TYPE_ICON, type SearchResult } from '../types'
 import './SearchBar.css'
 
 interface SearchBarProps {
-  onJump: (roomId: string, unitId: string) => void
+  onJump: (roomId: string, unitId: string, basketId: string) => void
 }
 
 export function SearchBar({ onJump }: SearchBarProps) {
@@ -38,8 +38,9 @@ export function SearchBar({ onJump }: SearchBarProps) {
               <button
                 key={r.item.id}
                 className="search-result-item"
+                title="클릭하면 도면에서 방이 깜빡여요"
                 onMouseDown={() => {
-                  onJump(r.room.id, r.storageUnit.id)
+                  onJump(r.room.id, r.storageUnit.id, r.basket.id)
                   setOpen(false)
                   setQuery('')
                 }}
