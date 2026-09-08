@@ -196,6 +196,7 @@
   transform: translate(-50%, -50%);
   cursor: grab;
   user-select: none;
+  touch-action: manipulation;
 }
 
 .unit-tile:active {

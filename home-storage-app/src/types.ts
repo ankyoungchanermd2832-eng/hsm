@@ -56,10 +56,12 @@ export interface Item {
   quantity?: number
 }
 
-// 수납공간 안에 진열된 바구니
+// 수납공간 안에 진열된 바구니 - 가구의 세로 층(row)과 가로 칸(col) 중 한 자리에 놓인다
 export interface Basket {
   id: string
   name: string
+  row: number
+  col: number
   items: Item[]
 }
 
@@ -109,7 +111,14 @@ export interface StorageUnit {
   rows: number
   cols: number
   designId?: string // kitchenCabinet 인 경우 CabinetDesign 참조
+  // wardrobe 전용: 여닫이문 옷장인지 서랍장 형태인지
+  wardrobeStyle?: 'door' | 'drawer'
   baskets: Basket[]
+}
+
+export const WARDROBE_STYLE_LABEL: Record<'door' | 'drawer', string> = {
+  door: '여닫이문',
+  drawer: '서랍형',
 }
 
 // 도면 위에 그려진 방 영역

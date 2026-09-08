@@ -37,9 +37,11 @@ interface HouseState {
   renameStorageUnit: (roomId: string, unitId: string, name: string) => void
   deleteStorageUnit: (roomId: string, unitId: string) => void
 
-  addBasket: (roomId: string, unitId: string, name: string) => string
+  addBasket: (roomId: string, unitId: string, name: string, row: number, col: number) => string
   renameBasket: (roomId: string, unitId: string, basketId: string, name: string) => void
+  moveBasketToCell: (roomId: string, unitId: string, basketId: string, row: number, col: number) => void
   deleteBasket: (roomId: string, unitId: string, basketId: string) => void
+  setWardrobeStyle: (roomId: string, unitId: string, style: 'door' | 'drawer') => void
 
   addItem: (
     roomId: string,
@@ -160,9 +162,17 @@ export const useHouseStore = create<HouseState>()(
               r.id === roomId
                 ? {
                     ...r,
-                    storageUnits: r.storageUnits.map((u) =>
-                      u.id === unitId ? { ...u, ...clampGrid(rows, cols) } : u,
-                    ),
+                    storageUnits: r.storageUnits.map((u) => {
+                      if (u.id !== unitId) return u
+                      const grid = clampGrid(rows, cols)
+                      // 칸 수가 줄어들면 그 칸 밖에 있던 바구니를 범위 안으로 당겨온다
+                      const baskets = u.baskets.map((b) => ({
+                        ...b,
+                        row: Math.min(b.row, grid.rows - 1),
+                        col: Math.min(b.col, grid.cols - 1),
+                      }))
+                      return { ...u, ...grid, baskets }
+                    }),
                   }
                 : r,
             ),
@@ -198,9 +208,9 @@ export const useHouseStore = create<HouseState>()(
           },
         })),
 
-      addBasket: (roomId, unitId, name) => {
+      addBasket: (roomId, unitId, name, row, col) => {
         const id = makeId()
-        const basket: Basket = { id, name, items: [] }
+        const basket: Basket = { id, name, row, col, items: [] }
         set((s) => ({
           house: {
             ...s.house,
@@ -243,6 +253,30 @@ export const useHouseStore = create<HouseState>()(
           },
         })),
 
+      moveBasketToCell: (roomId, unitId, basketId, row, col) =>
+        set((s) => ({
+          house: {
+            ...s.house,
+            rooms: s.house.rooms.map((r) =>
+              r.id === roomId
+                ? {
+                    ...r,
+                    storageUnits: r.storageUnits.map((u) =>
+                      u.id === unitId
+                        ? {
+                            ...u,
+                            baskets: u.baskets.map((b) =>
+                              b.id === basketId ? { ...b, row, col } : b,
+                            ),
+                          }
+                        : u,
+                    ),
+                  }
+                : r,
+            ),
+          },
+        })),
+
       deleteBasket: (roomId, unitId, basketId) =>
         set((s) => ({
           house: {
@@ -255,6 +289,23 @@ export const useHouseStore = create<HouseState>()(
                       u.id === unitId
                         ? { ...u, baskets: u.baskets.filter((b) => b.id !== basketId) }
                         : u,
+                    ),
+                  }
+                : r,
+            ),
+          },
+        })),
+
+      setWardrobeStyle: (roomId, unitId, style) =>
+        set((s) => ({
+          house: {
+            ...s.house,
+            rooms: s.house.rooms.map((r) =>
+              r.id === roomId
+                ? {
+                    ...r,
+                    storageUnits: r.storageUnits.map((u) =>
+                      u.id === unitId ? { ...u, wardrobeStyle: style } : u,
                     ),
                   }
                 : r,

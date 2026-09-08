@@ -172,21 +172,44 @@
   font-variant-numeric: tabular-nums;
 }
 
-.basket-add-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.basket-add-row input {
-  flex: 1;
-}
-
-.basket-list {
+.shelf-grid-wrap {
   margin-top: 16px;
+}
+
+.shelf-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.shelf-cell {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.shelf-cell-label {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.shelf-cell-empty {
+  display: flex;
+  gap: 6px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  flex: 1;
+  align-items: center;
+}
+
+.shelf-cell-empty input {
+  flex: 1;
+  min-width: 0;
 }
 
 .basket-panel {
@@ -194,6 +217,13 @@
   border-radius: 12px;
   padding: 12px;
   background: var(--panel);
+}
+
+.basket-move-select {
+  width: 100%;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .basket-panel-header {
@@ -301,10 +331,7 @@
   .size-editor-preview {
     align-self: center;
   }
-  .basket-add-row {
-    flex-wrap: wrap;
-  }
-  .basket-add-row input {
-    width: 100%;
+  .shelf-grid {
+    grid-template-columns: 1fr !important;
   }
 }

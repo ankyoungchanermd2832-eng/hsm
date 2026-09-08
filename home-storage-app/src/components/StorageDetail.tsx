@@ -1,20 +1,19 @@
 import { useState } from 'react'
 import { useHouseStore } from '../store'
 import {
-  STORAGE_TYPE_COLOR,
-  STORAGE_TYPE_ICON,
   STORAGE_TYPE_LABEL,
   UNIT_GRID_MAX,
   UNIT_GRID_MIN,
   UNIT_SHAPE_PRESETS,
   UNIT_SIZE_MIN,
   UNIT_SIZE_SLIDER_MAX,
+  WARDROBE_STYLE_LABEL,
   type Room,
   type StorageUnit,
 } from '../types'
 import { sortByName } from '../utils/sort'
+import { getUnitVisual } from '../utils/unitVisual'
 import { IsoCube } from './IsoCube'
-import { getCabinetDesign } from '../cabinetDesigns'
 import './StorageDetail.css'
 
 const QUICK_ICONS = ['📦', '👕', '📚', '🍳', '💊', '🧸', '🔌', '🧴', '📄', '🧦', '🧣', '🎁', '🛠️', '🧵']
@@ -27,21 +26,25 @@ interface StorageDetailProps {
 }
 
 export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailProps) {
-  const { addBasket, renameBasket, deleteBasket, renameStorageUnit, resizeStorageUnit, setStorageUnitGrid } =
-    useHouseStore()
-  const [newBasketName, setNewBasketName] = useState('')
+  const {
+    addBasket,
+    renameBasket,
+    moveBasketToCell,
+    deleteBasket,
+    renameStorageUnit,
+    resizeStorageUnit,
+    setStorageUnitGrid,
+    setWardrobeStyle,
+  } = useHouseStore()
 
-  const sortedBaskets = sortByName(unit.baskets)
-  const design = unit.type === 'kitchenCabinet' ? getCabinetDesign(unit.designId) : null
+  const visual = getUnitVisual(unit)
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card storage-detail-card" onClick={(e) => e.stopPropagation()}>
         <div className="storage-detail-header">
           <div>
-            <span className="unit-type-icon">
-              {unit.type === 'kitchenCabinet' ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
-            </span>
+            <span className="unit-type-icon">{visual.icon}</span>
             <input
               className="unit-title-input"
               value={unit.name}
@@ -67,17 +70,30 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
         <div className="size-editor">
           <div className="size-editor-preview">
             <IsoCube
-              color={design ? design.doorColor : STORAGE_TYPE_COLOR[unit.type]}
-              icon={unit.type === 'kitchenCabinet' ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
+              color={visual.color}
+              icon={visual.icon}
               width={unit.width}
               height={unit.height}
               rows={unit.rows}
               cols={unit.cols}
-              hasTopBox={design?.hasUpper}
+              hasTopBox={visual.hasTopBox}
             />
           </div>
           <div className="size-editor-controls">
             <h4>크기와 모양</h4>
+            {unit.type === 'wardrobe' && (
+              <div className="size-preset-row">
+                {(['door', 'drawer'] as const).map((style) => (
+                  <button
+                    key={style}
+                    className={`btn btn-sm ${(unit.wardrobeStyle ?? 'door') === style ? 'btn-active' : ''}`}
+                    onClick={() => setWardrobeStyle(room.id, unit.id, style)}
+                  >
+                    {WARDROBE_STYLE_LABEL[style]}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="size-preset-row">
               {UNIT_SHAPE_PRESETS.map((preset) => (
                 <button
@@ -140,53 +156,81 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
           </div>
         </div>
 
-        <div className="basket-add-row">
-          <input
-            placeholder="새 바구니 이름 (예: 상단 왼쪽 바구니)"
-            value={newBasketName}
-            onChange={(e) => setNewBasketName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && newBasketName.trim()) {
-                addBasket(room.id, unit.id, newBasketName.trim())
-                setNewBasketName('')
-              }
-            }}
-          />
-          <button
-            className="btn btn-primary"
-            disabled={!newBasketName.trim()}
-            onClick={() => {
-              addBasket(room.id, unit.id, newBasketName.trim())
-              setNewBasketName('')
-            }}
-          >
-            + 바구니 추가
-          </button>
-        </div>
-
-        {sortedBaskets.length === 0 ? (
-          <p className="hint" style={{ marginTop: 16 }}>
-            아직 바구니가 없어요. 위에서 바구니를 추가해 물건을 정리해보세요.
+        <div className="shelf-grid-wrap">
+          <p className="hint small">
+            {unit.rows > 1 || unit.cols > 1
+              ? '가구의 층·칸마다 바구니를 놓아보세요. 맨 위가 1층이에요.'
+              : '바구니를 놓고 물건을 정리해보세요.'}
           </p>
-        ) : (
-          <div className="basket-list">
-            {sortedBaskets.map((basket) => (
-              <BasketPanel
-                key={basket.id}
-                roomId={room.id}
-                unitId={unit.id}
-                basketId={basket.id}
-                name={basket.name}
-                items={basket.items}
-                onRename={(name) => renameBasket(room.id, unit.id, basket.id, name)}
-                onDelete={() => {
-                  if (confirm(`'${basket.name}' 바구니를 삭제할까요?`)) deleteBasket(room.id, unit.id, basket.id)
-                }}
-              />
-            ))}
+          <div className="shelf-grid" style={{ gridTemplateColumns: `repeat(${unit.cols}, minmax(180px, 1fr))` }}>
+            {Array.from({ length: unit.rows }).map((_, r) =>
+              Array.from({ length: unit.cols }).map((_, c) => {
+                const basket = unit.baskets.find((b) => b.row === r && b.col === c)
+                const emptyCells: { row: number; col: number }[] = []
+                if (unit.rows * unit.cols > 1) {
+                  for (let rr = 0; rr < unit.rows; rr++) {
+                    for (let cc = 0; cc < unit.cols; cc++) {
+                      if (!(rr === r && cc === c) && !unit.baskets.some((b) => b.row === rr && b.col === cc)) {
+                        emptyCells.push({ row: rr, col: cc })
+                      }
+                    }
+                  }
+                }
+                return (
+                  <div className="shelf-cell" key={`${r}-${c}`}>
+                    {(unit.rows > 1 || unit.cols > 1) && (
+                      <span className="shelf-cell-label">
+                        {r + 1}층 · {c + 1}칸
+                      </span>
+                    )}
+                    {basket ? (
+                      <BasketPanel
+                        roomId={room.id}
+                        unitId={unit.id}
+                        basketId={basket.id}
+                        name={basket.name}
+                        items={basket.items}
+                        emptyCells={emptyCells}
+                        onRename={(name) => renameBasket(room.id, unit.id, basket.id, name)}
+                        onMove={(row, col) => moveBasketToCell(room.id, unit.id, basket.id, row, col)}
+                        onDelete={() => {
+                          if (confirm(`'${basket.name}' 바구니를 삭제할까요?`)) deleteBasket(room.id, unit.id, basket.id)
+                        }}
+                      />
+                    ) : (
+                      <EmptyCell onAdd={(name) => addBasket(room.id, unit.id, name, r, c)} />
+                    )}
+                  </div>
+                )
+              }),
+            )}
           </div>
-        )}
+        </div>
       </div>
+    </div>
+  )
+}
+
+function EmptyCell({ onAdd }: { onAdd: (name: string) => void }) {
+  const [name, setName] = useState('')
+
+  function submit() {
+    if (!name.trim()) return
+    onAdd(name.trim())
+    setName('')
+  }
+
+  return (
+    <div className="shelf-cell-empty">
+      <input
+        placeholder="바구니 이름"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && submit()}
+      />
+      <button className="btn btn-sm" disabled={!name.trim()} onClick={submit}>
+        + 바구니
+      </button>
     </div>
   )
 }
@@ -230,7 +274,9 @@ function BasketPanel({
   basketId,
   name,
   items,
+  emptyCells,
   onRename,
+  onMove,
   onDelete,
 }: {
   roomId: string
@@ -238,7 +284,9 @@ function BasketPanel({
   basketId: string
   name: string
   items: StorageUnit['baskets'][number]['items']
+  emptyCells: { row: number; col: number }[]
   onRename: (name: string) => void
+  onMove: (row: number, col: number) => void
   onDelete: () => void
 }) {
   const { addItem, deleteItem } = useHouseStore()
@@ -262,6 +310,26 @@ function BasketPanel({
           ✕
         </button>
       </div>
+
+      {emptyCells.length > 0 && (
+        <select
+          className="basket-move-select"
+          value=""
+          onChange={(e) => {
+            const [r, c] = e.target.value.split('-').map(Number)
+            onMove(r, c)
+          }}
+        >
+          <option value="" disabled>
+            다른 칸으로 이동…
+          </option>
+          {emptyCells.map(({ row, col }) => (
+            <option key={`${row}-${col}`} value={`${row}-${col}`}>
+              {row + 1}층 · {col + 1}칸으로
+            </option>
+          ))}
+        </select>
+      )}
 
       {sortedItems.length === 0 ? (
         <p className="hint small">비어있는 바구니예요.</p>

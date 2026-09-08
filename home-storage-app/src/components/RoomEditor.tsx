@@ -10,7 +10,7 @@ import {
   type StorageUnit,
 } from '../types'
 import { IsoCube } from './IsoCube'
-import { getCabinetDesign } from '../cabinetDesigns'
+import { getUnitVisual } from '../utils/unitVisual'
 import { CabinetGallery } from './CabinetGallery'
 import { StorageDetail } from './StorageDetail'
 import './RoomEditor.css'
@@ -71,7 +71,7 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
     draggingRef.current = null
   }
 
-  function handleUnitClick(e: React.MouseEvent, unitId: string) {
+  function handleUnitDoubleClick(e: React.MouseEvent, unitId: string) {
     e.stopPropagation()
     setSelectedUnitId(unitId)
   }
@@ -120,7 +120,7 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
                 {room.storageUnits.map((u) => (
                   <button key={u.id} className="unit-list-item" onClick={() => setSelectedUnitId(u.id)}>
                     <span>
-                      {u.type === 'kitchenCabinet' ? '🍽️' : STORAGE_TYPE_ICON[u.type]} {u.name}
+                      {getUnitVisual(u).icon} {u.name}
                     </span>
                     <span className="unit-list-count">{u.baskets.reduce((n, b) => n + b.items.length, 0)}개</span>
                   </button>
@@ -143,7 +143,7 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
                 key={u.id}
                 unit={u}
                 onPointerDown={(e) => handleUnitPointerDown(e, u.id)}
-                onClick={(e) => handleUnitClick(e, u.id)}
+                onDoubleClick={(e) => handleUnitDoubleClick(e, u.id)}
                 selected={u.id === selectedUnitId}
               />
             ))}
@@ -187,33 +187,33 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
 function UnitTile({
   unit,
   onPointerDown,
-  onClick,
+  onDoubleClick,
   selected,
 }: {
   unit: StorageUnit
   onPointerDown: (e: React.PointerEvent) => void
-  onClick: (e: React.MouseEvent) => void
+  onDoubleClick: (e: React.MouseEvent) => void
   selected: boolean
 }) {
   const itemCount = unit.baskets.reduce((n, b) => n + b.items.length, 0)
-  const isKitchen = unit.type === 'kitchenCabinet'
-  const design = isKitchen ? getCabinetDesign(unit.designId) : null
+  const visual = getUnitVisual(unit)
 
   return (
     <div
       className={`unit-tile ${selected ? 'selected' : ''}`}
       style={{ left: `${unit.x}%`, top: `${unit.y}%` }}
       onPointerDown={onPointerDown}
-      onClick={onClick}
+      onDoubleClick={onDoubleClick}
+      title="드래그해서 위치 이동 · 더블클릭해서 내용 편집"
     >
       <IsoCube
-        color={design ? design.doorColor : STORAGE_TYPE_COLOR[unit.type]}
-        icon={isKitchen ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
+        color={visual.color}
+        icon={visual.icon}
         width={unit.width}
         height={unit.height}
         rows={unit.rows}
         cols={unit.cols}
-        hasTopBox={design?.hasUpper}
+        hasTopBox={visual.hasTopBox}
       />
       <span className="unit-tile-name">{unit.name}</span>
       {itemCount > 0 && <span className="unit-tile-count">{itemCount}</span>}
