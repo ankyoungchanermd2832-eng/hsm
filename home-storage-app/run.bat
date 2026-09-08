@@ -17,16 +17,26 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist node_modules (
-  echo 처음 실행이라 필요한 파일을 설치하고 있어요. 잠시만 기다려주세요...
-  call npm install
-  if errorlevel 1 (
-    echo.
-    echo [오류] 설치 중 문제가 발생했어요. 인터넷 연결을 확인한 뒤 다시 시도해주세요.
-    pause
-    exit /b 1
+REM git으로 받은 폴더라면, 실행할 때마다 최신 버전을 자동으로 받아온다
+where git >nul 2>nul
+if not errorlevel 1 (
+  git rev-parse --is-inside-work-tree >nul 2>nul
+  if not errorlevel 1 (
+    echo 최신 버전이 있는지 확인하고 있어요...
+    git pull --ff-only
+    if errorlevel 1 (
+      echo [안내] 자동 업데이트에 실패했어요. 지금 있는 버전으로 계속 실행할게요.
+    )
   )
-  echo 설치 완료!
+)
+
+echo 필요한 파일을 확인하고 있어요...
+call npm install
+if errorlevel 1 (
+  echo.
+  echo [오류] 설치 중 문제가 발생했어요. 인터넷 연결을 확인한 뒤 다시 시도해주세요.
+  pause
+  exit /b 1
 )
 
 echo 서버를 시작합니다...
