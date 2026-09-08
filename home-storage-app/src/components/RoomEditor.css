@@ -157,7 +157,7 @@
   flex: 1;
   position: relative;
   background: radial-gradient(circle at 50% 0%, #2a2f38, #14161b 75%);
-  overflow: hidden;
+  overflow: auto;
   touch-action: none;
 }
 

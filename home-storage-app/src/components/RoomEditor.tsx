@@ -211,6 +211,8 @@ function UnitTile({
         icon={isKitchen ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
         width={unit.width}
         height={unit.height}
+        rows={unit.rows}
+        cols={unit.cols}
         hasTopBox={design?.hasUpper}
       />
       <span className="unit-tile-name">{unit.name}</span>

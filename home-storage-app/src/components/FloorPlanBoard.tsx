@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useHouseStore } from '../store'
 import { ROOM_KIND_LABEL, type Room, type RoomKind } from '../types'
+import { stylizeFloorPlanImage } from '../utils/floorPlanStyle'
 import './FloorPlanBoard.css'
 
 interface DrawRect {
@@ -34,14 +35,24 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
   const [pendingRect, setPendingRect] = useState<DrawRect | null>(null)
   const [newRoomName, setNewRoomName] = useState('')
   const [newRoomKind, setNewRoomKind] = useState<RoomKind>('living')
+  const [processingImage, setProcessingImage] = useState(false)
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => setFloorPlanImage(reader.result as string)
-    reader.readAsDataURL(file)
     e.target.value = ''
+    if (!file) return
+    setProcessingImage(true)
+    try {
+      const stylized = await stylizeFloorPlanImage(file)
+      setFloorPlanImage(stylized)
+    } catch (err) {
+      console.error('도면 이미지를 다듬는 데 실패해서 원본 사진을 사용해요.', err)
+      const reader = new FileReader()
+      reader.onload = () => setFloorPlanImage(reader.result as string)
+      reader.readAsDataURL(file)
+    } finally {
+      setProcessingImage(false)
+    }
   }
 
   function relativePos(clientX: number, clientY: number) {
@@ -89,8 +100,8 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
   return (
     <div className="floorplan-panel">
       <div className="floorplan-toolbar">
-        <button className="btn" onClick={() => fileInputRef.current?.click()}>
-          🖼️ 도면 사진 업로드
+        <button className="btn" onClick={() => fileInputRef.current?.click()} disabled={processingImage}>
+          {processingImage ? '✨ 도면을 다듬는 중…' : '🖼️ 도면 사진 업로드'}
         </button>
         <input
           ref={fileInputRef}
@@ -102,18 +113,27 @@ export function FloorPlanBoard({ onOpenRoom }: FloorPlanBoardProps) {
         <button
           className={`btn ${drawMode ? 'btn-active' : ''}`}
           onClick={() => setDrawMode((v) => !v)}
-          disabled={!house.floorPlanImage}
+          disabled={!house.floorPlanImage || processingImage}
         >
           {drawMode ? '✏️ 방 그리는 중… (드래그해서 영역 지정)' : '➕ 방 추가하기'}
         </button>
       </div>
 
-      {!house.floorPlanImage ? (
+      {processingImage && (
+        <div className="floorplan-empty">
+          <p>✨ 도면 사진을 더 깔끔하게 다듬고 있어요…</p>
+          <p className="hint">원래 벽 구조와 형태는 그대로 유지하면서 색과 잡음만 정리해요.</p>
+        </div>
+      )}
+
+      {!processingImage && !house.floorPlanImage && (
         <div className="floorplan-empty">
           <p>먼저 우리집 도면 사진을 업로드해주세요.</p>
-          <p className="hint">업로드 후 도면 위에 드래그해서 방을 표시할 수 있어요.</p>
+          <p className="hint">업로드하면 자동으로 깔끔한 청사진 스타일로 다듬어서 보여드려요.</p>
         </div>
-      ) : (
+      )}
+
+      {!processingImage && house.floorPlanImage && (
         <div
           className={`floorplan-board ${drawMode ? 'drawing' : ''}`}
           ref={boardRef}

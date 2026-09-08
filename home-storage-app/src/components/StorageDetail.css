@@ -122,6 +122,56 @@
   background: transparent;
 }
 
+.size-number-input {
+  width: 58px;
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid-stepper-row {
+  display: flex;
+  gap: 16px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.grid-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.grid-stepper-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.grid-stepper-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 0.95rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.grid-stepper-btn:disabled {
+  opacity: 0.4;
+}
+
+.grid-stepper-value {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .basket-add-row {
   display: flex;
   gap: 8px;

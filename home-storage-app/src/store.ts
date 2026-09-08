@@ -1,13 +1,21 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Basket, House, Item, Room, RoomKind, SearchResult, StorageType, StorageUnit } from './types'
-import { UNIT_SIZE_DEFAULT, UNIT_SIZE_MAX, UNIT_SIZE_MIN } from './types'
+import { UNIT_GRID_DEFAULT, UNIT_GRID_MAX, UNIT_GRID_MIN, UNIT_SIZE_DEFAULT, UNIT_SIZE_MIN } from './types'
 import { makeId } from './utils/id'
 
+// 최대 크기는 제한하지 않는다 - 찌그러지지 않도록 최소값만 지킨다.
 function clampSize(width: number, height: number) {
   return {
-    width: Math.max(UNIT_SIZE_MIN.width, Math.min(UNIT_SIZE_MAX.width, width)),
-    height: Math.max(UNIT_SIZE_MIN.height, Math.min(UNIT_SIZE_MAX.height, height)),
+    width: Math.max(UNIT_SIZE_MIN.width, Number.isFinite(width) ? width : UNIT_SIZE_MIN.width),
+    height: Math.max(UNIT_SIZE_MIN.height, Number.isFinite(height) ? height : UNIT_SIZE_MIN.height),
+  }
+}
+
+function clampGrid(rows: number, cols: number) {
+  return {
+    rows: Math.max(UNIT_GRID_MIN, Math.min(UNIT_GRID_MAX, Math.round(rows) || UNIT_GRID_MIN)),
+    cols: Math.max(UNIT_GRID_MIN, Math.min(UNIT_GRID_MAX, Math.round(cols) || UNIT_GRID_MIN)),
   }
 }
 
@@ -25,6 +33,7 @@ interface HouseState {
   ) => string
   moveStorageUnit: (roomId: string, unitId: string, x: number, y: number) => void
   resizeStorageUnit: (roomId: string, unitId: string, width: number, height: number) => void
+  setStorageUnitGrid: (roomId: string, unitId: string, rows: number, cols: number) => void
   renameStorageUnit: (roomId: string, unitId: string, name: string) => void
   deleteStorageUnit: (roomId: string, unitId: string) => void
 
@@ -99,7 +108,7 @@ export const useHouseStore = create<HouseState>()(
                     ...r,
                     storageUnits: [
                       ...r.storageUnits,
-                      { ...UNIT_SIZE_DEFAULT, ...unit, id, baskets: [] } as StorageUnit,
+                      { ...UNIT_SIZE_DEFAULT, ...UNIT_GRID_DEFAULT, ...unit, id, baskets: [] } as StorageUnit,
                     ],
                   }
                 : r,
@@ -136,6 +145,23 @@ export const useHouseStore = create<HouseState>()(
                     ...r,
                     storageUnits: r.storageUnits.map((u) =>
                       u.id === unitId ? { ...u, ...clampSize(width, height) } : u,
+                    ),
+                  }
+                : r,
+            ),
+          },
+        })),
+
+      setStorageUnitGrid: (roomId, unitId, rows, cols) =>
+        set((s) => ({
+          house: {
+            ...s.house,
+            rooms: s.house.rooms.map((r) =>
+              r.id === roomId
+                ? {
+                    ...r,
+                    storageUnits: r.storageUnits.map((u) =>
+                      u.id === unitId ? { ...u, ...clampGrid(rows, cols) } : u,
                     ),
                   }
                 : r,

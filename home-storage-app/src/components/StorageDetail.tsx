@@ -4,9 +4,11 @@ import {
   STORAGE_TYPE_COLOR,
   STORAGE_TYPE_ICON,
   STORAGE_TYPE_LABEL,
+  UNIT_GRID_MAX,
+  UNIT_GRID_MIN,
   UNIT_SHAPE_PRESETS,
-  UNIT_SIZE_MAX,
   UNIT_SIZE_MIN,
+  UNIT_SIZE_SLIDER_MAX,
   type Room,
   type StorageUnit,
 } from '../types'
@@ -25,7 +27,8 @@ interface StorageDetailProps {
 }
 
 export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailProps) {
-  const { addBasket, renameBasket, deleteBasket, renameStorageUnit, resizeStorageUnit } = useHouseStore()
+  const { addBasket, renameBasket, deleteBasket, renameStorageUnit, resizeStorageUnit, setStorageUnitGrid } =
+    useHouseStore()
   const [newBasketName, setNewBasketName] = useState('')
 
   const sortedBaskets = sortByName(unit.baskets)
@@ -68,6 +71,8 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
               icon={unit.type === 'kitchenCabinet' ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
               width={unit.width}
               height={unit.height}
+              rows={unit.rows}
+              cols={unit.cols}
               hasTopBox={design?.hasUpper}
             />
           </div>
@@ -89,9 +94,16 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
               <input
                 type="range"
                 min={UNIT_SIZE_MIN.width}
-                max={UNIT_SIZE_MAX.width}
-                value={unit.width}
+                max={UNIT_SIZE_SLIDER_MAX.width}
+                value={Math.min(unit.width, UNIT_SIZE_SLIDER_MAX.width)}
                 onChange={(e) => resizeStorageUnit(room.id, unit.id, Number(e.target.value), unit.height)}
+              />
+              <input
+                type="number"
+                className="size-number-input"
+                min={UNIT_SIZE_MIN.width}
+                value={unit.width}
+                onChange={(e) => resizeStorageUnit(room.id, unit.id, Number(e.target.value) || UNIT_SIZE_MIN.width, unit.height)}
               />
             </label>
             <label className="size-slider-row">
@@ -99,11 +111,32 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
               <input
                 type="range"
                 min={UNIT_SIZE_MIN.height}
-                max={UNIT_SIZE_MAX.height}
-                value={unit.height}
+                max={UNIT_SIZE_SLIDER_MAX.height}
+                value={Math.min(unit.height, UNIT_SIZE_SLIDER_MAX.height)}
                 onChange={(e) => resizeStorageUnit(room.id, unit.id, unit.width, Number(e.target.value))}
               />
+              <input
+                type="number"
+                className="size-number-input"
+                min={UNIT_SIZE_MIN.height}
+                value={unit.height}
+                onChange={(e) => resizeStorageUnit(room.id, unit.id, unit.width, Number(e.target.value) || UNIT_SIZE_MIN.height)}
+              />
             </label>
+            <p className="hint small">숫자칸에 직접 입력하면 크기 제한 없이 원하는 만큼 키울 수 있어요.</p>
+
+            <div className="grid-stepper-row">
+              <GridStepper
+                label="세로 층"
+                value={unit.rows}
+                onChange={(v) => setStorageUnitGrid(room.id, unit.id, v, unit.cols)}
+              />
+              <GridStepper
+                label="가로 칸"
+                value={unit.cols}
+                onChange={(v) => setStorageUnitGrid(room.id, unit.id, unit.rows, v)}
+              />
+            </div>
           </div>
         </div>
 
@@ -154,6 +187,39 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function GridStepper({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="grid-stepper">
+      <span className="grid-stepper-label">{label}</span>
+      <button
+        className="grid-stepper-btn"
+        disabled={value <= UNIT_GRID_MIN}
+        onClick={() => onChange(value - 1)}
+        aria-label={`${label} 줄이기`}
+      >
+        −
+      </button>
+      <span className="grid-stepper-value">{value}</span>
+      <button
+        className="grid-stepper-btn"
+        disabled={value >= UNIT_GRID_MAX}
+        onClick={() => onChange(value + 1)}
+        aria-label={`${label} 늘리기`}
+      >
+        +
+      </button>
     </div>
   )
 }
