@@ -101,6 +101,15 @@
   display: flex;
 }
 
+@media (hover: none) {
+  .room-box-delete {
+    display: flex;
+    width: 24px;
+    height: 24px;
+    font-size: 0.75rem;
+  }
+}
+
 .room-draft {
   position: absolute;
   border: 2px dashed #fff;

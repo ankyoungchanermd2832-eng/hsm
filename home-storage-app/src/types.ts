@@ -22,6 +22,14 @@ export const STORAGE_TYPE_ICON: Record<StorageType, string> = {
   kitchenCabinet: '🍽️',
 }
 
+export const STORAGE_TYPE_COLOR: Record<StorageType, string> = {
+  bookshelf: '#c98a4b',
+  drawer: '#7a8fa6',
+  wardrobe: '#8a6bb0',
+  shelf: '#5aa06a',
+  kitchenCabinet: '#c9a06b',
+}
+
 export type RoomKind =
   | 'living' // 거실
   | 'kitchen' // 주방
@@ -66,6 +74,19 @@ export interface CabinetDesign {
   countertopColor: string
 }
 
+// 수납가구 크기/모양 기본값 및 편집 가능 범위 (등각 아이콘의 픽셀 크기 기준)
+export const UNIT_SIZE_DEFAULT = { width: 44, height: 48 }
+export const UNIT_SIZE_MIN = { width: 28, height: 28 }
+export const UNIT_SIZE_MAX = { width: 110, height: 130 }
+
+// 자주 쓰는 크기/모양 프리셋 (낮고 넓은 서랍장, 높고 좁은 장롱 등)
+export const UNIT_SHAPE_PRESETS: { id: string; label: string; width: number; height: number }[] = [
+  { id: 'low-wide', label: '낮고 넓게', width: 92, height: 34 },
+  { id: 'default', label: '기본 비율', width: 44, height: 48 },
+  { id: 'tall-narrow', label: '높고 좁게', width: 34, height: 96 },
+  { id: 'large', label: '크게', width: 78, height: 84 },
+]
+
 // 방 안에 배치된 하나의 수납가구
 export interface StorageUnit {
   id: string
@@ -74,7 +95,9 @@ export interface StorageUnit {
   // 방(캔버스) 내부 상대 좌표 (0~100 %)
   x: number
   y: number
+  // 등각 아이콘의 표시 크기(px) - 사용자가 자유롭게 편집 가능
   width: number
+  height: number
   designId?: string // kitchenCabinet 인 경우 CabinetDesign 참조
   baskets: Basket[]
 }

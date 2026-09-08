@@ -1,7 +1,18 @@
 import { useState } from 'react'
 import { useHouseStore } from '../store'
-import { STORAGE_TYPE_ICON, STORAGE_TYPE_LABEL, type Room, type StorageUnit } from '../types'
+import {
+  STORAGE_TYPE_COLOR,
+  STORAGE_TYPE_ICON,
+  STORAGE_TYPE_LABEL,
+  UNIT_SHAPE_PRESETS,
+  UNIT_SIZE_MAX,
+  UNIT_SIZE_MIN,
+  type Room,
+  type StorageUnit,
+} from '../types'
 import { sortByName } from '../utils/sort'
+import { IsoCube } from './IsoCube'
+import { getCabinetDesign } from '../cabinetDesigns'
 import './StorageDetail.css'
 
 const QUICK_ICONS = ['📦', '👕', '📚', '🍳', '💊', '🧸', '🔌', '🧴', '📄', '🧦', '🧣', '🎁', '🛠️', '🧵']
@@ -14,10 +25,11 @@ interface StorageDetailProps {
 }
 
 export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailProps) {
-  const { addBasket, renameBasket, deleteBasket, renameStorageUnit } = useHouseStore()
+  const { addBasket, renameBasket, deleteBasket, renameStorageUnit, resizeStorageUnit } = useHouseStore()
   const [newBasketName, setNewBasketName] = useState('')
 
   const sortedBaskets = sortByName(unit.baskets)
+  const design = unit.type === 'kitchenCabinet' ? getCabinetDesign(unit.designId) : null
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -46,6 +58,52 @@ export function StorageDetail({ room, unit, onClose, onDelete }: StorageDetailPr
             <button className="btn" onClick={onClose}>
               닫기 ✕
             </button>
+          </div>
+        </div>
+
+        <div className="size-editor">
+          <div className="size-editor-preview">
+            <IsoCube
+              color={design ? design.doorColor : STORAGE_TYPE_COLOR[unit.type]}
+              icon={unit.type === 'kitchenCabinet' ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
+              width={unit.width}
+              height={unit.height}
+              hasTopBox={design?.hasUpper}
+            />
+          </div>
+          <div className="size-editor-controls">
+            <h4>크기와 모양</h4>
+            <div className="size-preset-row">
+              {UNIT_SHAPE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  className="btn btn-sm"
+                  onClick={() => resizeStorageUnit(room.id, unit.id, preset.width, preset.height)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            <label className="size-slider-row">
+              <span>너비</span>
+              <input
+                type="range"
+                min={UNIT_SIZE_MIN.width}
+                max={UNIT_SIZE_MAX.width}
+                value={unit.width}
+                onChange={(e) => resizeStorageUnit(room.id, unit.id, Number(e.target.value), unit.height)}
+              />
+            </label>
+            <label className="size-slider-row">
+              <span>높이</span>
+              <input
+                type="range"
+                min={UNIT_SIZE_MIN.height}
+                max={UNIT_SIZE_MAX.height}
+                value={unit.height}
+                onChange={(e) => resizeStorageUnit(room.id, unit.id, unit.width, Number(e.target.value))}
+              />
+            </label>
           </div>
         </div>
 

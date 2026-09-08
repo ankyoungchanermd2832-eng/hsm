@@ -52,6 +52,13 @@ input:focus, select:focus {
   outline: 2px solid var(--accent-border);
 }
 
+input[type='range'] {
+  accent-color: var(--accent);
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
 .btn {
   border: 1px solid var(--border);
   background: var(--panel);
@@ -136,6 +143,8 @@ input:focus, select:focus {
   border-radius: 16px;
   box-shadow: var(--shadow);
   padding: 20px 22px;
+  max-width: 94vw;
+  box-sizing: border-box;
 }
 
 .modal-card h3 {

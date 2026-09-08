@@ -1,7 +1,15 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Basket, House, Item, Room, RoomKind, SearchResult, StorageType, StorageUnit } from './types'
+import { UNIT_SIZE_DEFAULT, UNIT_SIZE_MAX, UNIT_SIZE_MIN } from './types'
 import { makeId } from './utils/id'
+
+function clampSize(width: number, height: number) {
+  return {
+    width: Math.max(UNIT_SIZE_MIN.width, Math.min(UNIT_SIZE_MAX.width, width)),
+    height: Math.max(UNIT_SIZE_MIN.height, Math.min(UNIT_SIZE_MAX.height, height)),
+  }
+}
 
 interface HouseState {
   house: House
@@ -16,6 +24,7 @@ interface HouseState {
     unit: { type: StorageType; name: string; x: number; y: number; designId?: string },
   ) => string
   moveStorageUnit: (roomId: string, unitId: string, x: number, y: number) => void
+  resizeStorageUnit: (roomId: string, unitId: string, width: number, height: number) => void
   renameStorageUnit: (roomId: string, unitId: string, name: string) => void
   deleteStorageUnit: (roomId: string, unitId: string) => void
 
@@ -90,7 +99,7 @@ export const useHouseStore = create<HouseState>()(
                     ...r,
                     storageUnits: [
                       ...r.storageUnits,
-                      { ...unit, id, width: 14, baskets: [] } as StorageUnit,
+                      { ...UNIT_SIZE_DEFAULT, ...unit, id, baskets: [] } as StorageUnit,
                     ],
                   }
                 : r,
@@ -110,6 +119,23 @@ export const useHouseStore = create<HouseState>()(
                     ...r,
                     storageUnits: r.storageUnits.map((u) =>
                       u.id === unitId ? { ...u, x, y } : u,
+                    ),
+                  }
+                : r,
+            ),
+          },
+        })),
+
+      resizeStorageUnit: (roomId, unitId, width, height) =>
+        set((s) => ({
+          house: {
+            ...s.house,
+            rooms: s.house.rooms.map((r) =>
+              r.id === roomId
+                ? {
+                    ...r,
+                    storageUnits: r.storageUnits.map((u) =>
+                      u.id === unitId ? { ...u, ...clampSize(width, height) } : u,
                     ),
                   }
                 : r,

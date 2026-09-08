@@ -57,3 +57,21 @@
   border-radius: 18px;
   padding: 18px;
 }
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 14px 12px 40px;
+  }
+  .app-header-title h1 {
+    font-size: 1.2rem;
+  }
+  .app-header-title p {
+    display: none;
+  }
+  .search-bar {
+    width: 100%;
+  }
+  .app-main {
+    padding: 12px;
+  }
+}

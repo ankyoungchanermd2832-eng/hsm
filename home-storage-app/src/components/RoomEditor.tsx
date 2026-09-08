@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useHouseStore } from '../store'
 import {
   ROOM_KIND_LABEL,
+  STORAGE_TYPE_COLOR,
   STORAGE_TYPE_ICON,
   STORAGE_TYPE_LABEL,
   type Room,
@@ -15,13 +16,6 @@ import { StorageDetail } from './StorageDetail'
 import './RoomEditor.css'
 
 const PALETTE: StorageType[] = ['bookshelf', 'drawer', 'wardrobe', 'shelf']
-const TYPE_COLOR: Record<StorageType, string> = {
-  bookshelf: '#c98a4b',
-  drawer: '#7a8fa6',
-  wardrobe: '#8a6bb0',
-  shelf: '#5aa06a',
-  kitchenCabinet: '#c9a06b',
-}
 
 interface RoomEditorProps {
   room: Room
@@ -109,7 +103,7 @@ export function RoomEditor({ room, onClose, focusUnitId }: RoomEditorProps) {
                 className={`palette-btn ${placingType === type ? 'active' : ''}`}
                 onClick={() => setPlacingType((t) => (t === type ? null : type))}
               >
-                <IsoCube color={TYPE_COLOR[type]} icon={STORAGE_TYPE_ICON[type]} width={36} height={38} />
+                <IsoCube color={STORAGE_TYPE_COLOR[type]} icon={STORAGE_TYPE_ICON[type]} width={36} height={38} />
                 <span>{STORAGE_TYPE_LABEL[type]}</span>
               </button>
             ))}
@@ -213,10 +207,10 @@ function UnitTile({
       onClick={onClick}
     >
       <IsoCube
-        color={design ? design.doorColor : TYPE_COLOR[unit.type]}
+        color={design ? design.doorColor : STORAGE_TYPE_COLOR[unit.type]}
         icon={isKitchen ? '🍽️' : STORAGE_TYPE_ICON[unit.type]}
-        width={44}
-        height={48}
+        width={unit.width}
+        height={unit.height}
         hasTopBox={design?.hasUpper}
       />
       <span className="unit-tile-name">{unit.name}</span>
